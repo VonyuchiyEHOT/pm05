@@ -1,0 +1,14 @@
+﻿
+
+Name                                    : AMD Ryzen 7 5700X3D 8-Core Processor           
+VirtualizationFirmwareEnabled           : False
+SecondLevelAddressTranslationExtensions : True
+
+
+
+
+
+HypervisorPresent : False
+
+
+

@@ -1,0 +1,11 @@
++----------+---------+---------+
+| orders_n | lines_n | audit_n |
++----------+---------+---------+
+|        2 |       2 |       4 |
++----------+---------+---------+
+ERROR 1452 (23000) at line 1: Cannot add or update a child row: a foreign key constraint fails (`pp05_v11`.`order_lines`, CONSTRAINT `order_lines_ibfk_2` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`))
++----------+---------+---------+
+| orders_n | lines_n | audit_n |
++----------+---------+---------+
+|        2 |       2 |       4 |
++----------+---------+---------+

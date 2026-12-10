@@ -1,0 +1,9 @@
+﻿
+Name                                            VirtualizationFirmwareEnabled
+----                                            -----------------------------
+AMD Ryzen 7 5700X3D 8-Core Processor                                     True
+
+
+29.10.1
+NAME            IMAGE       COMMAND                  SERVICE   CREATED         STATUS                   PORTS
+pp05-v11-db-1   mysql:8.0   "docker-entrypoint.sтАж"   db        3 minutes ago   Up 3 minutes (healthy)   127.0.0.1:33405->3306/tcp

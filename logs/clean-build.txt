@@ -1,0 +1,11 @@
+﻿  Determining projects to restore...
+  Restored C:\Users\mike\AppData\Local\Temp\opencode\pp05-build-5d9dc29b\tests\Verifier.csproj (in 243 ms).
+  Restored C:\Users\mike\AppData\Local\Temp\opencode\pp05-build-5d9dc29b\ProductionLab.csproj (in 243 ms).
+  ProductionLab -> C:\Users\mike\AppData\Local\Temp\opencode\pp05-build-5d9dc29b\bin\Debug\net10.0\ProductionLab.dll
+  Verifier -> C:\Users\mike\AppData\Local\Temp\opencode\pp05-build-5d9dc29b\tests\bin\Debug\net10.0\Verifier.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:05.31

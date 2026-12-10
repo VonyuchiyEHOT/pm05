@@ -1,0 +1,8 @@
+﻿  ProductionLab -> C:\Users\mike\Desktop\╨Ь╨┐-5\work\bin\Debug\net10.0\ProductionLab.dll
+  Verifier -> C:\Users\mike\Desktop\╨Ь╨┐-5\work\tests\bin\Debug\net10.0\Verifier.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:00.95

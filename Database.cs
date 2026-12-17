@@ -64,6 +64,9 @@ public static class Database
         }
         catch{tx.Rollback();throw;}
         Script(c,"objects.sql");
+        Script(c,"accounting_schema.sql");
+        Script(c,"accounting_objects.sql");
+        Script(c,"accounting_seed.sql");
         Exec(c,"CREATE USER IF NOT EXISTS 'pp05_app'@'%' IDENTIFIED BY 'Practice05-app'");
         Exec(c,$"GRANT SELECT, INSERT, UPDATE, DELETE, EXECUTE ON `{Name}`.* TO 'pp05_app'@'%'");
         foreach(var (role,grant) in new[]{("pp05_read","SELECT"),("pp05_write","SELECT, INSERT, UPDATE, DELETE, EXECUTE"),("pp05_admin","ALL PRIVILEGES")})

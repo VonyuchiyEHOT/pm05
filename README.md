@@ -18,3 +18,22 @@ dotnet run
 
 SQL-запрос из файла: dotnet run -- --query checks.sql . Повторный импорт: dotnet run -- --import . Сначала остановить веб-приложение Ctrl+C.
 Тестовый проект уже включён в `tests/`. Запуск из корня: `dotnet run --project tests/Verifier.csproj`. Тесты создают и удаляют свои временные записи qa05_*, не меняют учебные записи admin и student. Добавлена отдельная проверка фиксированного ожидания для 7 изделий.
+
+## Дополнение: НДС, закупки, реализации и расчёты
+
+Подробное объяснение — в `ACCOUNTING.md`. Кратко:
+
+- `accounting_schema.sql` — таблицы организации, контактных данных, систем налогообложения, ставок НДС, поступлений, реализаций, платежей, авансов и списаний;
+- `accounting_objects.sql` — представления для задолженностей, выручки, остатка денег и свода НДС;
+- `accounting_seed.sql` — справочники и учебная организация;
+- `ER-accounting.drawio`, `ER-accounting.pdf` — схема новых таблиц.
+
+Для существующей базы:
+
+```powershell
+dotnet run -- --accounting-init
+dotnet run -- --accounting-demo
+dotnet run
+```
+
+После входа откройте http://127.0.0.1:5055/accounting.html . Новый набор проверок: `dotnet run --project tests/AccountingVerifier/AccountingVerifier.csproj`.

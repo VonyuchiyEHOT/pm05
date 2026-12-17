@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Учёт НДС и расчётов · Вариант 11</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.5 "Segoe UI",Arial,sans-serif;background:#f4f4f6;color:#1c1c1c;margin:0}header{background:#1c1c1c;color:white;padding:16px max(24px,calc((100vw - 1280px)/2));border-bottom:4px solid #ed131c}a{color:#9dd8ff}header a{color:white;float:right;margin-top:6px}main{max-width:1280px;margin:20px auto;padding:0 22px}.panel{background:white;border:1px solid #dfe1e5;border-radius:12px;padding:20px;margin-bottom:18px}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}.card{background:white;border:1px solid #dfe1e5;border-radius:12px;padding:16px}.card b{display:block;font-size:22px;margin-top:4px}.muted{color:#606773;font-size:13px}h2{font-size:19px;margin:0 0 12px}h3{font-size:16px;margin:16px 0 8px}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px;margin-bottom:12px}td,th{text-align:left;padding:7px 9px;border-bottom:1px solid #dfe1e5;white-space:nowrap}th{background:#f4f4f6}.message{padding:14px;border-left:4px solid #ed131c;background:white;margin-bottom:16px;white-space:pre-wrap}.hidden{display:none}@media(max-width:900px){.cards{grid-template-columns:1fr 1fr}}@media(max-width:600px){.cards{grid-template-columns:1fr}main{padding:0 12px}}
+</style>
+<header><h1 style="font-size:23px;margin:0">Учёт НДС и расчётов · Вариант 11</h1><a href="/">← Производственные заказы</a></header>
+<main>
+<div id="message" class="message hidden"></div>
+<div class="cards" id="cards"></div>
+<section class="panel"><h2>Организация и налогообложение</h2><div id="org"></div></section>
+<section class="panel"><h2>Движение денег и НДС</h2><div id="vat"></div></section>
+<section class="panel"><h2>Справочник ставок НДС</h2><div class="scroll" id="rates"></div></section>
+<section class="panel"><h2>Закупка материалов у поставщиков</h2><div class="scroll" id="purchases"></div><h3>Строки поступления</h3><div class="scroll" id="purchaseLines"></div><h3>Оплаты поставщикам</h3><div class="scroll" id="supplierPayments"></div></section>
+<section class="panel"><h2>Реализация продукции и оплата покупателей</h2><div class="scroll" id="sales"></div><h3>Строки реализации</h3><div class="scroll" id="salesLines"></div><h3>Платежи покупателей и авансы</h3><div class="scroll" id="customerPayments"></div><h3>Авансы и зачёт НДС</h3><div class="scroll" id="advances"></div></section>
+<section class="panel"><h2>Списание материалов на заказ и входной НДС</h2><div class="scroll" id="writeoffs"></div><h3>Входной НДС по заказам</h3><div class="scroll" id="inputVat"></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=x=>Number(x||0).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₽';
+const num=x=>Number(x||0).toLocaleString('ru-RU',{maximumFractionDigits:6});
+function message(text){$('message').textContent=text;$('message').classList.remove('hidden')}
+function table(columns, rows, format={}){if(!rows||!rows.length)return '<p class="muted">Пока нет данных.</p>';return '<table><tr>'+columns.map(([key,title])=>'<th>'+esc(title)+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+columns.map(([key])=>{let v=r[key];if(format[key])v=format[key](v);return '<td>'+esc(v??'—')+'</td>'}).join('')+'</tr>').join('')+'</table>'}
+function card(title,value,hint=''){return '<div class="card"><span class="muted">'+esc(title)+'</span><b>'+esc(value)+'</b>'+(hint?'<span class="muted">'+esc(hint)+'</span>':'')+'</div>'}
+async function load(){
+ let r=await fetch('/api/accounting');if(!r.ok){message(r.status===403?'Сначала войдите в основное приложение под admin или student, затем обновите эту страницу.':'Ошибка загрузки: HTTP '+r.status);return}
+ const d=await r.json(),org=d.organization&&d.organization[0],rev=d.revenue[0]||{},vat=d.vat[0]||{},cash=d.cash[0]||{};
+ $('cards').innerHTML=card('Выручка без НДС',money(rev.revenue_net),'с НДС: '+money(rev.revenue_gross))+card('НДС к перечислению',money(vat.vat_to_pay),'исходящий: '+money(vat.output_vat_total))+card('НДС к зачёту',money(vat.input_vat_total),'входной по материалам: '+money(vat.input_material_vat))+card('Остаток денежных средств',money(cash.cash_balance),'приход: '+money(cash.customer_receipts)+' · расход: '+money(cash.supplier_payments));
+ $('org').innerHTML=org?'<table><tr><th>Поле</th><th>Значение</th></tr>'+
+  [['Наименование',org.name],['ИНН',org.inn],['Адрес',org.address],['Ответственное лицо',org.responsible_person],['Форма собственности',org.legal_form],['Система налогообложения',org.tax_system]].map(([k,v])=>'<tr><td>'+esc(k)+'</td><td>'+esc(v)+'</td></tr>').join('')+'</table>'+table([['type','Вид контакта'],['value','Контакт'],['is_primary','Основной']],d.contacts,{is_primary:x=>Number(x)?'Да':'Нет'})+'<h3>История систем налогообложения</h3>'+table([['tax_system','Система'],['effective_from','Действует с'],['effective_to','Действует по']],d.tax_history,{effective_to:x=>x||'по настоящее время'}):'<p class="muted">Организация не заполнена.</p>';
+ $('vat').innerHTML=table([['output_sales_vat','НДС с реализации'],['output_advance_vat','НДС с полученных авансов'],['output_vat_total','Итого исходящий'],['input_material_vat','НДС по списанным материалам'],['advance_vat_recovered','НДС с авансов к вычету'],['input_vat_total','Итого к зачёту'],['vat_balance','Сальдо (+ к перечислению, − к возмещению)']],[vat],Object.fromEntries(Object.keys(vat).map(k=>[k,money])));
+ $('rates').innerHTML=table([['id','ID'],['title','Ставка'],['rate_percent','%'],['calculation','Вид'],['numerator','Числитель'],['denominator','Знаменатель']],d.vat_rates,{calculation:x=>({direct:'начисление сверху',included:'выделение из суммы',exempt:'без НДС'}[x]||x),rate_percent:num});
+ $('purchases').innerHTML=table([['doc_no','Документ'],['doc_date','Дата'],['supplier_name','Поставщик'],['total_net','Без НДС'],['total_vat','НДС'],['total_gross','С НДС'],['paid_amount','Оплачено'],['outstanding','Остаток']],d.purchases,{total_net:money,total_vat:money,total_gross:money,paid_amount:money,outstanding:money});
+ $('purchaseLines').innerHTML=table([['receipt_id','Поступление'],['material','Материал'],['quantity','Кол-во'],['unit_price_gross','Цена с НДС'],['amount_net','Без НДС'],['vat_amount','НДС'],['amount_gross','С НДС'],['vat_rate','Ставка']],d.purchase_lines,{quantity:num,unit_price_gross:money,amount_net:money,vat_amount:money,amount_gross:money});
+ $('supplierPayments').innerHTML=table([['doc_no','Документ'],['payment_date','Дата'],['supplier','Поставщик'],['receipt_id','Поступление'],['amount','Сумма']],d.supplier_payments,{amount:money});
+ $('sales').innerHTML=table([['doc_no','Документ'],['sale_date','Дата'],['order_id','Заказ'],['customer_name','Покупатель'],['discount_percent','Скидка, %'],['total_net','Без НДС'],['total_vat','НДС'],['total_gross','С НДС'],['advance_applied','Аванс'],['paid_after','Оплата'],['outstanding','Долг']],d.sales,{discount_percent:num,total_net:money,total_vat:money,total_gross:money,advance_applied:money,paid_after:money,outstanding:money});
+ $('salesLines').innerHTML=table([['sale_id','Реализация'],['product','Изделие'],['quantity','Кол-во'],['list_price_gross','Цена с НДС'],['discount_percent','Скидка, %'],['amount_net','Без НДС'],['vat_amount','НДС'],['amount_gross','С НДС'],['vat_rate','Ставка']],d.sales_lines,{list_price_gross:money,discount_percent:num,amount_net:money,vat_amount:money,amount_gross:money});
+ $('customerPayments').innerHTML=table([['doc_no','Документ'],['payment_date','Дата'],['customer','Покупатель'],['kind','Вид'],['sale_id','Реализация'],['amount','Сумма'],['vat_amount','НДС с аванса']],d.customer_payments,{amount:money,vat_amount:money});
+ $('advances').innerHTML=table([['doc_no','Аванс'],['customer_name','Покупатель'],['amount','Получено'],['vat_rate','Ставка'],['vat_amount','НДС с аванса'],['applied_amount','Зачтено'],['unapplied_amount','Не зачтено'],['vat_applied','НДС зачтён'],['vat_remaining','НДС остаток']],d.advances,{amount:money,vat_amount:money,applied_amount:money,unapplied_amount:money,vat_applied:money,vat_remaining:money});
+ $('writeoffs').innerHTML=table([['id','ID'],['order_id','Заказ'],['material','Материал'],['quantity','Кол-во'],['amount_net','Без НДС'],['vat_amount','НДС'],['amount_gross','С НДС'],['writeoff_date','Дата']],d.writeoffs,{quantity:num,amount_net:money,vat_amount:money,amount_gross:money});
+ $('inputVat').innerHTML=table([['order_id','Заказ'],['written_off_net','Списано без НДС'],['input_vat_deductible','Входной НДС к вычету'],['written_off_gross','Списано с НДС']],d.order_input_vat,{written_off_net:money,input_vat_deductible:money,written_off_gross:money});
+}
+load().catch(e=>message(e.message));
+</script>
+</html>

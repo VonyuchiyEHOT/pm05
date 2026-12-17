@@ -6,6 +6,13 @@ var dataset=JsonDocument.Parse(File.ReadAllText("dataset.json")).RootElement;
 Database.Name=dataset.GetProperty("database").GetString()!;
 if(!System.Text.RegularExpressions.Regex.IsMatch(Database.Name,"^pp05_[a-z0-9]+$"))throw new Exception("Недопустимое имя учебной БД");
 if(args.Contains("--init")){Database.Init(dataset);return;}
+if(args.Contains("--accounting-init"))
+{
+    using var acc=Database.Open(true);
+    Database.Script(acc,"accounting_schema.sql");Database.Script(acc,"accounting_objects.sql");Database.Script(acc,"accounting_seed.sql");
+    Console.WriteLine("Расширение учёта НДС установлено в "+Database.Name);return;
+}
+if(args.Contains("--accounting-demo")){using var acc=Database.Open();Accounting.RunDemo(acc);return;}
 if(args.Contains("--import")){using var c=Database.Open();Console.WriteLine("Прочитано: "+Database.ImportCustomers(c,"customers.json")+"; строк в БД: "+Database.Rows(c,"SELECT id FROM customers").Count);return;}
 if(args.Contains("--query"))
 {
@@ -28,6 +35,7 @@ app.Use(async(ctx,next)=>
     }
     catch(MySqlException e){ctx.Response.StatusCode=e.Number==1062?409:400;await ctx.Response.WriteAsJsonAsync(new {message=e.Number==1062?"Пользователь с указанным логином уже существует.":"Не удалось сохранить данные. Проверить связи, количество и запущенную БД."});}
     catch(ArgumentException e){ctx.Response.StatusCode=400;await ctx.Response.WriteAsJsonAsync(new {message=e.Message});}
+    catch(InvalidOperationException e){ctx.Response.StatusCode=400;await ctx.Response.WriteAsJsonAsync(new {message=e.Message});}
     catch(NotImplementedException){ctx.Response.StatusCode=501;await ctx.Response.WriteAsJsonAsync(new {message="Учебная заготовка: выполнить шаг методики и заменить TODO."});}
     catch(Exception e){Console.Error.WriteLine(e);ctx.Response.StatusCode=500;await ctx.Response.WriteAsJsonAsync(new {message="Ошибка выполнения. Проверить журнал терминала и повторить действие."});}
 });
@@ -79,6 +87,28 @@ app.MapPut("/api/users/{id:int}",(HttpContext h,int id,UserInput input)=>
 {var actor=Actor(h,true);if(actor is null)return Denied();if(actor==id&&(input.Blocked||input.Role!="Administrator"))throw new ArgumentException("Нельзя заблокировать или понизить собственную административную запись.");using var c=Database.Open();Users.Edit(c,id,input);return Results.Ok(new {message="Данные сохранены. При снятии блокировки счётчик сброшен."});});
 app.MapPost("/api/users/{id:int}/unblock",(HttpContext h,int id)=>
 {if(Actor(h,true) is null)return Denied();using var c=Database.Open();Database.Exec(c,"CALL sp_unblock(@id)",("@id",id));return Results.Ok(new {message="Блокировка снята, ошибок подряд: 0."});});
+app.MapGet("/api/accounting",(HttpContext h)=>
+{if(Actor(h) is null)return Denied();using var c=Database.Open();return Results.Json(Accounting.Overview(c));});
+app.MapPost("/api/accounting/purchases",(HttpContext h,PurchaseInput input)=>
+{var actor=Actor(h,true);if(actor is null)return Denied();using var c=Database.Open();int id=Accounting.CreatePurchaseReceipt(c,input,actor);return Results.Json(new {id,message="Поступление материалов сохранено."});});
+app.MapPost("/api/accounting/purchases/{id:int}/pay",(HttpContext h,int id,SupplierPayRequest input)=>
+{var actor=Actor(h,true);if(actor is null)return Denied();using var c=Database.Open();int paymentId=Accounting.PaySupplier(c,new(input.DocNo,input.PaymentDate,input.SupplierId,id,input.Amount),actor);return Results.Json(new {id=paymentId,message="Оплата поставщику сохранена."});});
+app.MapPost("/api/accounting/orders/{id:int}/discount",(HttpContext h,int id,OrderDiscountInput input)=>
+{var actor=Actor(h,true);if(actor is null)return Denied();using var c=Database.Open();Accounting.SetOrderDiscount(c,id,input.DiscountPercent);return Results.Ok(new {message="Скидка по заказу сохранена."});});
+app.MapPost("/api/accounting/orders/{id:int}/sale",(HttpContext h,int id,SaleRequest input)=>
+{var actor=Actor(h,true);if(actor is null)return Denied();using var c=Database.Open();int saleId=Accounting.CreateSaleFromOrder(c,new(input.DocNo,input.SaleDate,id),actor);return Results.Json(new {id=saleId,message="Реализация по заказу оформлена."});});
+app.MapPost("/api/accounting/orders/{id:int}/writeoff",(HttpContext h,int id,WriteoffRequest input)=>
+{var actor=Actor(h,true);if(actor is null)return Denied();using var c=Database.Open();Accounting.WriteOffOrderMaterials(c,id,input.WriteoffDate,actor);return Results.Ok(new {message="Материалы списаны на заказ, входной НДС учтён."});});
+app.MapPost("/api/accounting/customers/{id}/advances",(HttpContext h,string id,AdvanceRequest input)=>
+{var actor=Actor(h,true);if(actor is null)return Denied();using var c=Database.Open();int paymentId=Accounting.AddCustomerAdvance(c,new(input.DocNo,input.PaymentDate,id,input.Amount,input.VatRateId),actor);return Results.Json(new {id=paymentId,message="Аванс покупателя сохранён, НДС с аванса рассчитан."});});
+app.MapPost("/api/accounting/customers/{id}/payments",(HttpContext h,string id,CustomerPayRequest input)=>
+{var actor=Actor(h,true);if(actor is null)return Denied();using var c=Database.Open();int paymentId=Accounting.AddCustomerPayment(c,new(input.DocNo,input.PaymentDate,id,input.SaleId,input.Amount),actor);return Results.Json(new {id=paymentId,message="Оплата покупателя сохранена."});});
 app.Run();
 public record OrderInput(string Customer,int Product,int Quantity);
 public record StatusInput(string Status);
+public record SupplierPayRequest(string DocNo,DateTime PaymentDate,string SupplierId,decimal Amount);
+public record OrderDiscountInput(decimal DiscountPercent);
+public record SaleRequest(string DocNo,DateTime SaleDate);
+public record WriteoffRequest(DateTime WriteoffDate);
+public record AdvanceRequest(string DocNo,DateTime PaymentDate,decimal Amount,int VatRateId);
+public record CustomerPayRequest(string DocNo,DateTime PaymentDate,int? SaleId,decimal Amount);
